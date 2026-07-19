@@ -56,6 +56,64 @@ server.registerTool(
     }
 )
 
+server.registerTool(
+    'calc',
+    {
+        description:
+            '두 개의 숫자와 연산자(+, -, *, /)를 입력하면 계산 결과를 반환합니다.',
+        inputSchema: z.object({
+            a: z.number().describe('첫 번째 숫자'),
+            operator: z
+                .enum(['+', '-', '*', '/'])
+                .describe('연산자 (+, -, *, /)'),
+            b: z.number().describe('두 번째 숫자')
+        }),
+        outputSchema: z.object({
+            expression: z.string().describe('계산식'),
+            result: z.number().describe('계산 결과')
+        })
+    },
+    async ({ a, operator, b }) => {
+        let result: number
+        switch (operator) {
+            case '+':
+                result = a + b
+                break
+            case '-':
+                result = a - b
+                break
+            case '*':
+                result = a * b
+                break
+            case '/':
+                if (b === 0) {
+                    return {
+                        content: [
+                            {
+                                type: 'text' as const,
+                                text: '0으로 나눌 수 없습니다.'
+                            }
+                        ],
+                        isError: true
+                    }
+                }
+                result = a / b
+                break
+        }
+
+        const expression = `${a} ${operator} ${b}`
+        return {
+            content: [
+                {
+                    type: 'text' as const,
+                    text: `${expression} = ${result}`
+                }
+            ],
+            structuredContent: { expression, result }
+        }
+    }
+)
+
 server
     .connect(new StdioServerTransport())
     .catch(console.error)
