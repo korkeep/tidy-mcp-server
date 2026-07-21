@@ -373,6 +373,15 @@ claude mcp add typescript-mcp-server --scope user -- node /ABSOLUTE/PATH/TO/YOUR
 
 > **주의**: 절대 경로를 사용해야 합니다. `pwd` 명령어로 현재 경로를 확인하세요.
 
+### 제공 도구
+
+| 도구 | 설명 |
+|---|---|
+| `greet` | 이름과 언어(ko/en)를 받아 인사말 반환 |
+| `calc` | 두 숫자와 연산자(+, -, *, /)를 받아 계산 결과 반환 |
+| `geocode` | 도시 이름/주소 → 위도·경도 (OpenStreetMap Nominatim API) |
+| `get-weather` | 위도·경도 → 현재 날씨와 일별 예보 (Open-Meteo API, 먼저 `geocode`로 좌표 조회) |
+
 ### 테스트 명령어
 
 Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
@@ -380,6 +389,7 @@ Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
 - "5 더하기 3은 얼마야?" (계산기 도구 테스트)
 - "안녕하세요 라고 인사해줘" (인사 도구 테스트)
 - "12 나누기 3은?" (calc 도구 테스트)
+- "서울 날씨 알려줘" (geocode → get-weather 도구 테스트)
 
 ## 🔗 참고 자료
 
