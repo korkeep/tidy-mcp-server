@@ -382,6 +382,12 @@ claude mcp add typescript-mcp-server --scope user -- node /ABSOLUTE/PATH/TO/YOUR
 | `geocode` | 도시 이름/주소 → 위도·경도 (OpenStreetMap Nominatim API) |
 | `get-weather` | 위도·경도 → 현재 날씨와 일별 예보 (Open-Meteo API, 먼저 `geocode`로 좌표 조회) |
 
+### 제공 리소스
+
+| URI | 설명 |
+|---|---|
+| `server://info` | 서버 정보, 제공 기능, 사용 통계 (JSON 목업 데이터 + 실제 uptime/타임스탬프) |
+
 ### 테스트 명령어
 
 Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
@@ -390,6 +396,7 @@ Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
 - "안녕하세요 라고 인사해줘" (인사 도구 테스트)
 - "12 나누기 3은?" (calc 도구 테스트)
 - "서울 날씨 알려줘" (geocode → get-weather 도구 테스트)
+- "server://info 리소스 읽어줘" (서버 정보 리소스 테스트)
 
 ## 🔗 참고 자료
 

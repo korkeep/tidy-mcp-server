@@ -12,6 +12,7 @@ TypeScript MCP SDK(`@modelcontextprotocol/sdk`) + Zod 기반 MCP 서버 보일�
 
 - `src/index.ts` — 서버 진입점. `McpServer` 생성, `server.registerTool()`로 도구 등록, `StdioServerTransport`로 연결
   - 등록된 도구: `greet`(인사), `calc`(사칙연산), `geocode`(Nominatim으로 주소→좌표), `get-weather`(Open-Meteo로 좌표→현재 날씨/예보)
+  - 등록된 리소스: `server://info`(서버 정보 목업 데이터, `server.registerResource()`로 등록 — `MOCK_SERVER_INFO` 상수 수정)
   - 외부 API는 Node 내장 `fetch` 사용, API 키 불필요. Nominatim은 `User-Agent` 헤더 필수, 초당 1회 이하 요청
 - `build/` — 컴파일 결과물 (git 무시)
 - `.mcp.json` — Claude Code용 프로젝트 MCP 서버 설정 (`build/index.js` 실행)

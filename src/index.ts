@@ -373,6 +373,71 @@ server.registerTool(
     }
 )
 
+// ---------- 리소스 ----------
+
+// 서버 정보 목업 데이터 (실제 값이 아닌 예시 데이터입니다)
+const MOCK_SERVER_INFO = {
+    server: {
+        name: 'typescript-mcp-server',
+        version: '1.0.0',
+        description: 'TypeScript MCP SDK 기반 예제 MCP 서버',
+        environment: 'development',
+        region: 'ap-northeast-2',
+        maintainer: 'MCP Team'
+    },
+    capabilities: {
+        tools: ['greet', 'calc', 'geocode', 'get-weather'],
+        resources: ['server://info']
+    },
+    stats: {
+        totalRequests: 1284,
+        successRate: 0.987,
+        averageResponseMs: 142,
+        toolUsage: {
+            greet: 312,
+            calc: 457,
+            geocode: 268,
+            'get-weather': 247
+        }
+    },
+    dependencies: {
+        '@modelcontextprotocol/sdk': '^1.25.3',
+        zod: '^4.3.6'
+    }
+}
+
+server.registerResource(
+    'server-info',
+    'server://info',
+    {
+        title: '서버 정보',
+        description:
+            '이 MCP 서버의 정보, 제공 기능, 사용 통계(목업 데이터)를 반환합니다.',
+        mimeType: 'application/json'
+    },
+    async uri => {
+        const data = {
+            ...MOCK_SERVER_INFO,
+            status: {
+                health: 'healthy',
+                uptimeSeconds: Math.round(process.uptime()),
+                nodeVersion: process.version,
+                timestamp: new Date().toISOString()
+            }
+        }
+
+        return {
+            contents: [
+                {
+                    uri: uri.href,
+                    mimeType: 'application/json',
+                    text: JSON.stringify(data, null, 2)
+                }
+            ]
+        }
+    }
+)
+
 server
     .connect(new StdioServerTransport())
     .catch(console.error)
