@@ -388,6 +388,12 @@ claude mcp add typescript-mcp-server --scope user -- node /ABSOLUTE/PATH/TO/YOUR
 |---|---|
 | `server://info` | 서버 정보, 제공 기능, 사용 통계 (JSON 목업 데이터 + 실제 uptime/타임스탬프) |
 
+### 제공 프롬프트
+
+| 이름 | 인자 | 설명 |
+|---|---|---|
+| `code_review` | `code` (필수), `language` (선택) | 요약 · 심각도별 이슈 표 · 6개 관점 점수 · 개선 코드 · 총평 형식의 코드 리뷰 프롬프트 반환 |
+
 ### 테스트 명령어
 
 Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
@@ -397,6 +403,7 @@ Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
 - "12 나누기 3은?" (calc 도구 테스트)
 - "서울 날씨 알려줘" (geocode → get-weather 도구 테스트)
 - "server://info 리소스 읽어줘" (서버 정보 리소스 테스트)
+- `/typescript-mcp-server:code_review` 슬래시 커맨드 (코드 리뷰 프롬프트 테스트)
 
 ## 🔗 참고 자료
 

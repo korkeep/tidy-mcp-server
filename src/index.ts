@@ -387,7 +387,8 @@ const MOCK_SERVER_INFO = {
     },
     capabilities: {
         tools: ['greet', 'calc', 'geocode', 'get-weather'],
-        resources: ['server://info']
+        resources: ['server://info'],
+        prompts: ['code_review']
     },
     stats: {
         totalRequests: 1284,
@@ -432,6 +433,111 @@ server.registerResource(
                     uri: uri.href,
                     mimeType: 'application/json',
                     text: JSON.stringify(data, null, 2)
+                }
+            ]
+        }
+    }
+)
+
+// ---------- 프롬프트 ----------
+
+// 코드에 포함된 백틱보다 긴 펜스를 만들어 코드 블록이 깨지지 않게 합니다.
+function codeFence(code: string): string {
+    const longestRun = Math.max(
+        0,
+        ...(code.match(/`+/g) ?? []).map(run => run.length)
+    )
+    return '`'.repeat(Math.max(3, longestRun + 1))
+}
+
+server.registerPrompt(
+    'code_review',
+    {
+        title: '코드 리뷰',
+        description:
+            '코드를 입력받아 정형화된 형식(요약, 심각도별 이슈, 항목별 평가, 개선 코드, 총평)으로 리뷰하는 프롬프트를 반환합니다.',
+        argsSchema: {
+            code: z.string().min(1).describe('리뷰할 코드'),
+            language: z
+                .string()
+                .optional()
+                .describe('코드 언어 (예: typescript, python). 생략 시 자동 판단')
+        }
+    },
+    ({ code, language }) => {
+        const fence = codeFence(code)
+        const lang = language?.trim() ?? ''
+
+        const text = `당신은 경험 많은 시니어 소프트웨어 엔지니어입니다. 아래 ${lang ? `${lang} ` : ''}코드를 리뷰하고, **반드시 아래 형식 그대로** 한국어로 답변하세요.
+
+## 리뷰 대상 코드
+
+${fence}${lang}
+${code}
+${fence}
+
+## 리뷰 기준
+
+다음 6가지 관점에서 검토하세요.
+
+1. **정확성**: 버그, 논리 오류, 엣지 케이스(빈 값, null/undefined, 경계값) 처리
+2. **보안**: 입력 검증, 인젝션, 민감 정보 노출, 안전하지 않은 API 사용
+3. **성능**: 불필요한 연산·반복, 비효율적인 자료구조, 메모리 누수
+4. **가독성**: 네이밍, 함수 길이, 주석, 일관된 스타일
+5. **유지보수성**: 중복 코드, 결합도, 단일 책임 원칙, 확장 용이성
+6. **에러 처리 & 테스트 용이성**: 예외 처리, 실패 시 동작, 테스트하기 쉬운 구조
+
+## 응답 형식
+
+### 1. 요약
+코드의 목적과 전반적인 품질을 2~3문장으로 요약합니다.
+
+### 2. 발견된 이슈
+심각도 순으로 정렬한 표로 작성합니다. 이슈가 없으면 "발견된 이슈 없음"이라고 적습니다.
+
+| # | 심각도 | 관점 | 위치 | 문제 | 개선 방법 |
+|---|---|---|---|---|---|
+
+심각도 기준:
+- 🔴 **Critical**: 버그, 보안 취약점, 데이터 손실 등 반드시 수정해야 하는 문제
+- 🟠 **Major**: 성능 저하, 잘못된 설계 등 수정을 강력히 권장하는 문제
+- 🟡 **Minor**: 가독성, 스타일 등 개선하면 좋은 문제
+- 💡 **Suggestion**: 선택적인 개선 제안
+
+### 3. 항목별 평가
+각 관점을 1~5점으로 평가하고 한 줄 근거를 적습니다.
+
+| 관점 | 점수 | 근거 |
+|---|---|---|
+| 정확성 | /5 | |
+| 보안 | /5 | |
+| 성능 | /5 | |
+| 가독성 | /5 | |
+| 유지보수성 | /5 | |
+| 에러 처리 & 테스트 용이성 | /5 | |
+
+### 4. 개선된 코드
+Critical·Major 이슈를 반영한 수정 코드를 제시하고, 변경한 부분에 주석으로 이유를 적습니다. 수정할 부분이 없으면 생략합니다.
+
+### 5. 잘한 점
+유지할 가치가 있는 좋은 부분을 1~3개 적습니다.
+
+### 6. 총평
+- **종합 점수**: N / 5
+- **머지 판단**: ✅ 승인 / ⚠️ 수정 후 승인 / ❌ 재작업 필요 중 하나
+- **우선 조치 사항**: 가장 먼저 고쳐야 할 것 1~3개
+
+## 규칙
+- 추측이 아닌 코드에 근거해서만 지적하고, 위치(함수명 또는 줄)를 명시하세요.
+- 코드에 없는 맥락이 필요하면 가정을 명시하세요.
+- 사소한 스타일 지적보다 실제 영향이 큰 문제를 우선하세요.`
+
+        return {
+            description: '정형화된 코드 리뷰 요청',
+            messages: [
+                {
+                    role: 'user' as const,
+                    content: { type: 'text' as const, text }
                 }
             ]
         }
