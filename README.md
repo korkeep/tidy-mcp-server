@@ -13,6 +13,8 @@ typescript-mcp-server-boilerplate/
 ├── .claude/settings.json # Claude Code 프로젝트 설정
 ├── .cursor/mcp.json      # Cursor MCP 서버 설정
 ├── CLAUDE.md             # Claude Code용 프로젝트 가이드
+├── .env.example          # Cloudflare 인증 정보 예시 (.env로 복사해서 사용)
+├── generated/            # generate_image가 저장한 이미지 (git 무시)
 ├── package.json          # 프로젝트 의존성 및 스크립트
 ├── tsconfig.json         # TypeScript 설정
 └── README.md            # 프로젝트 문서
@@ -381,6 +383,23 @@ claude mcp add typescript-mcp-server --scope user -- node /ABSOLUTE/PATH/TO/YOUR
 | `calc` | 두 숫자와 연산자(+, -, *, /)를 받아 계산 결과 반환 |
 | `geocode` | 도시 이름/주소 → 위도·경도 (OpenStreetMap Nominatim API) |
 | `get-weather` | 위도·경도 → 현재 날씨와 일별 예보 (Open-Meteo API, 먼저 `geocode`로 좌표 조회) |
+| `generate_image` | 텍스트 프롬프트 → 이미지 생성 (Cloudflare Workers AI · FLUX.1 schnell), `generated/`에 JPEG 저장 |
+
+### generate_image 설정 (Cloudflare Workers AI)
+
+1. [Cloudflare](https://dash.cloudflare.com/) 계정을 만듭니다 (무료 플랜 가능).
+2. 대시보드에서 **Account ID**를 복사합니다.
+3. **내 프로필 → API 토큰 → 토큰 생성**에서 **"Workers AI" 템플릿**으로 토큰을 만듭니다.
+4. `.env.example`을 `.env`로 복사하고 두 값을 입력합니다:
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=your-account-id
+CLOUDFLARE_API_TOKEN=your-api-token
+```
+
+5. MCP 서버를 재연결합니다 (Claude Code에서는 `/mcp`). 서버는 시작할 때 `.env`를 읽습니다.
+
+입력: `prompt` (필수, 1~2048자), `steps` (1~8, 기본 4)
 
 ### 제공 리소스
 
@@ -404,6 +423,7 @@ Cursor MCP에서 다음과 같이 테스트해볼 수 있습니다:
 - "서울 날씨 알려줘" (geocode → get-weather 도구 테스트)
 - "server://info 리소스 읽어줘" (서버 정보 리소스 테스트)
 - `/typescript-mcp-server:code_review` 슬래시 커맨드 (코드 리뷰 프롬프트 테스트)
+- "우주복을 입은 고양이 그림 그려줘" (generate_image 도구 테스트)
 
 ## 🔗 참고 자료
 

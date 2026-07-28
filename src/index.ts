@@ -1,6 +1,20 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { randomUUID } from 'node:crypto'
+
+// 프로젝트 루트 (build/index.js 기준 상위 폴더). cwd와 무관하게 같은 경로를 씁니다.
+const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+// 프로젝트 루트의 .env를 환경 변수로 불러옵니다 (없으면 무시).
+try {
+    process.loadEnvFile(join(PROJECT_ROOT, '.env'))
+} catch {
+    // .env 파일이 없으면 시스템 환경 변수만 사용합니다.
+}
 
 // Create server instance
 const server = new McpServer({
@@ -373,6 +387,138 @@ server.registerTool(
     }
 )
 
+// ---------- 이미지 생성 도구 ----------
+
+const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell'
+const GENERATED_DIR = join(PROJECT_ROOT, 'generated')
+
+// YYYYMMDD-HHmmss (로컬 시간)
+function timestampForFile(date = new Date()): string {
+    const p = (n: number) => String(n).padStart(2, '0')
+    return (
+        `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-` +
+        `${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`
+    )
+}
+
+server.registerTool(
+    'generate_image',
+    {
+        description:
+            '텍스트 프롬프트로 이미지를 생성합니다. Cloudflare Workers AI의 FLUX.1 schnell 모델을 사용하며, 이미지를 반환하고 프로젝트의 generated/ 폴더에 JPEG로 저장합니다. 영어 프롬프트가 더 좋은 결과를 냅니다.',
+        inputSchema: z.object({
+            prompt: z
+                .string()
+                .min(1)
+                .max(2048)
+                .describe('생성할 이미지에 대한 설명 (1~2048자, 영어 권장)'),
+            steps: z
+                .number()
+                .int()
+                .min(1)
+                .max(8)
+                .optional()
+                .default(4)
+                .describe('디퓨전 스텝 수 (1~8, 기본값: 4). 높을수록 품질↑ 속도↓')
+        }),
+        outputSchema: z.object({
+            prompt: z.string().describe('사용한 프롬프트'),
+            steps: z.number().describe('사용한 스텝 수'),
+            filePath: z
+                .string()
+                .nullable()
+                .describe('저장된 이미지 파일 경로 (저장 실패 시 null)'),
+            mimeType: z.string().describe('이미지 MIME 타입')
+        })
+    },
+    async ({ prompt, steps }) => {
+        const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
+        const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
+        if (!accountId || !apiToken) {
+            return errorResult(
+                'Cloudflare 인증 정보가 없습니다. 프로젝트 루트의 .env 파일에 CLOUDFLARE_ACCOUNT_ID와 CLOUDFLARE_API_TOKEN을 설정한 뒤 MCP 서버를 재연결하세요. (.env.example 참고)'
+            )
+        }
+
+        const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${IMAGE_MODEL}`
+
+        let body: {
+            success?: boolean
+            result?: { image?: string }
+            errors?: Array<{ code?: number; message?: string }>
+        }
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${apiToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ prompt, steps }),
+                signal: AbortSignal.timeout(60_000)
+            })
+
+            if (res.status === 401 || res.status === 403) {
+                return errorResult(
+                    `Cloudflare 인증에 실패했습니다 (HTTP ${res.status}). API 토큰이 올바른지, "Workers AI" 권한이 있는지, Account ID가 맞는지 확인하세요.`
+                )
+            }
+
+            body = await res.json().catch(() => ({}))
+            if (!res.ok || !body.success || !body.result?.image) {
+                const detail =
+                    body.errors
+                        ?.map(e => e.message)
+                        .filter(Boolean)
+                        .join('; ') || '응답에 이미지가 없습니다'
+                return errorResult(
+                    `이미지 생성에 실패했습니다 (HTTP ${res.status}): ${detail}`
+                )
+            }
+        } catch (error) {
+            const err = error as Error
+            const reason =
+                err.name === 'TimeoutError'
+                    ? '60초 안에 응답이 오지 않았습니다'
+                    : err.message
+            return errorResult(`Cloudflare API 호출 중 오류가 발생했습니다: ${reason}`)
+        }
+
+        const image = body.result.image
+        const mimeType = 'image/jpeg'
+
+        // generated/ 폴더에 저장 (실패해도 이미지는 반환)
+        let filePath: string | null = join(
+            GENERATED_DIR,
+            `image-${timestampForFile()}-${randomUUID().slice(0, 8)}.jpg`
+        )
+        let saveNote = `저장 위치: ${filePath}`
+        try {
+            await mkdir(GENERATED_DIR, { recursive: true })
+            await writeFile(filePath, Buffer.from(image, 'base64'))
+        } catch (error) {
+            saveNote = `⚠️ 파일 저장에 실패했습니다: ${(error as Error).message}`
+            filePath = null
+        }
+
+        return {
+            content: [
+                { type: 'image' as const, data: image, mimeType },
+                {
+                    type: 'text' as const,
+                    text: `이미지를 생성했습니다.\n프롬프트: ${prompt}\n스텝: ${steps}\n${saveNote}`
+                }
+            ],
+            structuredContent: {
+                prompt,
+                steps,
+                filePath,
+                mimeType
+            }
+        }
+    }
+)
+
 // ---------- 리소스 ----------
 
 // 서버 정보 목업 데이터 (실제 값이 아닌 예시 데이터입니다)
@@ -386,7 +532,7 @@ const MOCK_SERVER_INFO = {
         maintainer: 'MCP Team'
     },
     capabilities: {
-        tools: ['greet', 'calc', 'geocode', 'get-weather'],
+        tools: ['greet', 'calc', 'geocode', 'get-weather', 'generate_image'],
         resources: ['server://info'],
         prompts: ['code_review']
     },

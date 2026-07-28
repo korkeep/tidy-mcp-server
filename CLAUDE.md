@@ -11,10 +11,11 @@ TypeScript MCP SDK(`@modelcontextprotocol/sdk`) + Zod 기반 MCP 서버 보일�
 ## 구조
 
 - `src/index.ts` — 서버 진입점. `McpServer` 생성, `server.registerTool()`로 도구 등록, `StdioServerTransport`로 연결
-  - 등록된 도구: `greet`(인사), `calc`(사칙연산), `geocode`(Nominatim으로 주소→좌표), `get-weather`(Open-Meteo로 좌표→현재 날씨/예보)
+  - 등록된 도구: `greet`(인사), `calc`(사칙연산), `geocode`(Nominatim으로 주소→좌표), `get-weather`(Open-Meteo로 좌표→현재 날씨/예보), `generate_image`(Cloudflare Workers AI `@cf/black-forest-labs/flux-1-schnell` REST API → 이미지 반환 + `generated/`에 JPEG 저장)
   - 등록된 리소스: `server://info`(서버 정보 목업 데이터, `server.registerResource()`로 등록 — `MOCK_SERVER_INFO` 상수 수정)
   - 등록된 프롬프트: `code_review`(인자 `code`, 선택 `language` → 정형화된 코드 리뷰 요청 메시지, `server.registerPrompt()`로 등록. `argsSchema`는 `z.object` 아닌 raw shape, 인자는 문자열만 가능)
-  - 외부 API는 Node 내장 `fetch` 사용, API 키 불필요. Nominatim은 `User-Agent` 헤더 필수, 초당 1회 이하 요청
+  - 시작 시 `process.loadEnvFile()`로 프로젝트 루트 `.env`를 읽음 (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, 형식은 `.env.example`). `.env`는 커밋 금지
+  - 외부 API는 Node 내장 `fetch` 사용, Cloudflare 외에는 API 키 불필요. Nominatim은 `User-Agent` 헤더 필수, 초당 1회 이하 요청
 - `build/` — 컴파일 결과물 (git 무시)
 - `.mcp.json` — Claude Code용 프로젝트 MCP 서버 설정 (`build/index.js` 실행)
 - `.cursor/mcp.json` — Cursor용 MCP 서버 설정

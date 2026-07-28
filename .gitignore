@@ -141,3 +141,5 @@ vite.config.ts.timestamp-*
 .vite/
 
 build/
+# generate_image 도구가 저장한 이미지
+generated/
