@@ -5,6 +5,20 @@ import { z } from 'zod'
 
 const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell'
 
+// 클라이언트가 Cloudflare 인증 정보를 보낼 때 쓰는 커스텀 헤더
+export const CF_ACCOUNT_HEADER = 'x-cloudflare-account-id'
+export const CF_TOKEN_HEADER = 'x-cloudflare-api-token'
+
+// 요청 헤더를 우선 사용하고, 없으면 서버 환경 변수로 대체합니다.
+function getCloudflareCredentials(req?: Request) {
+    const header = (name: string) => req?.headers.get(name)?.trim() || undefined
+    return {
+        accountId:
+            header(CF_ACCOUNT_HEADER) ?? process.env.CLOUDFLARE_ACCOUNT_ID?.trim(),
+        apiToken: header(CF_TOKEN_HEADER) ?? process.env.CLOUDFLARE_API_TOKEN?.trim()
+    }
+}
+
 export function registerMcpServer(server: McpServer) {
     server.registerTool(
         'greet',
@@ -399,12 +413,11 @@ export function registerMcpServer(server: McpServer) {
                 mimeType: z.string().describe('이미지 MIME 타입')
             })
         },
-        async ({ prompt, steps }) => {
-            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
-        const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
+        async ({ prompt, steps }, ctx) => {
+            const { accountId, apiToken } = getCloudflareCredentials(ctx.http?.req)
             if (!accountId || !apiToken) {
                 return errorResult(
-                    'Cloudflare 인증 정보가 없습니다. 서버 환경 변수 CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN을 설정하세요 (로컬은 .env).'
+                    `Cloudflare 인증 정보가 없습니다. MCP 클라이언트 설정에서 ${CF_ACCOUNT_HEADER}, ${CF_TOKEN_HEADER} 헤더를 보내거나, 서버 환경 변수 CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN을 설정하세요.`
                 )
             }
 
