@@ -2,7 +2,7 @@
     "mcpServers": {
         "typescript-mcp-server": {
             "type": "http",
-            "url": "http://localhost:3000/api/mcp",
+            "url": "https://tidy-mcp-server.vercel.app/api/mcp",
             "headers": {
                 "x-cloudflare-account-id": "${CLOUDFLARE_ACCOUNT_ID:-}",
                 "x-cloudflare-api-token": "${CLOUDFLARE_API_TOKEN:-}"
